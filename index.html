@@ -1,0 +1,2175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>枪战游戏</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            overflow: hidden;
+            position: relative;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        #gameCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            background: #87CEEB;
+            border: 2px solid #333;
+            cursor: crosshair;
+        }
+
+        #gameUI {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .game-stats {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            background: linear-gradient(135deg, rgba(0, 0, 0, 0.9), rgba(0, 0, 0, 0.7));
+            color: white;
+            padding: 15px 20px;
+            border-radius: 20px;
+            font-size: 16px;
+            font-weight: bold;
+            pointer-events: none;
+            backdrop-filter: blur(15px);
+            border: 2px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 
+                0 8px 32px rgba(0, 0, 0, 0.3),
+                inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            transition: all 0.3s ease;
+        }
+
+        .game-stats:hover {
+            transform: translateY(-2px);
+            box-shadow: 
+                0 12px 40px rgba(0, 0, 0, 0.4),
+                inset 0 1px 0 rgba(255, 255, 255, 0.15);
+        }
+
+        .game-stats .health {
+            color: #ff6b6b;
+            margin-bottom: 5px;
+        }
+
+        .game-stats .score {
+            color: #51cf66;
+        }
+
+        .game-stats .ammo {
+            color: #ffd43b;
+            margin-top: 5px;
+        }
+
+        #gameOverScreen, #startScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+        }
+
+        .game-title {
+            font-size: 48px;
+            color: #fff;
+            margin-bottom: 20px;
+            text-shadow: 
+                0 0 20px rgba(255, 255, 255, 0.6),
+                0 0 40px rgba(102, 126, 234, 0.4),
+                0 4px 8px rgba(0, 0, 0, 0.5);
+            animation: title-glow 3s ease-in-out infinite;
+            background: linear-gradient(135deg, #fff, #667eea, #764ba2, #fff);
+            background-size: 300% 300%;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        @keyframes title-glow {
+            0%, 100% { 
+                transform: scale(1);
+                background-position: 0% 50%;
+                filter: brightness(1);
+            }
+            25% { 
+                transform: scale(1.02);
+                background-position: 50% 25%;
+                filter: brightness(1.2);
+            }
+            50% { 
+                transform: scale(1.05);
+                background-position: 100% 50%;
+                filter: brightness(1.3);
+            }
+            75% { 
+                transform: scale(1.02);
+                background-position: 50% 75%;
+                filter: brightness(1.1);
+            }
+        }
+
+        .game-subtitle {
+            font-size: 20px;
+            color: #ddd;
+            margin-bottom: 40px;
+        }
+
+        .game-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #667eea 100%);
+            background-size: 200% 200%;
+            color: white;
+            border: none;
+            padding: 18px 45px;
+            font-size: 20px;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            margin: 10px;
+            font-weight: bold;
+            pointer-events: all;
+            box-shadow: 
+                0 10px 25px rgba(102, 126, 234, 0.4),
+                0 6px 10px rgba(0, 0, 0, 0.2),
+                inset 0 1px 0 rgba(255, 255, 255, 0.2);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .game-btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+            transition: left 0.6s ease;
+        }
+
+        .game-btn:hover {
+            transform: translateY(-3px) scale(1.05);
+            box-shadow: 
+                0 15px 35px rgba(102, 126, 234, 0.5),
+                0 8px 15px rgba(0, 0, 0, 0.3),
+                inset 0 1px 0 rgba(255, 255, 255, 0.3);
+            background-position: 100% 50%;
+        }
+
+        .game-btn:hover::before {
+            left: 100%;
+        }
+
+        .game-btn:active {
+            transform: translateY(-1px) scale(1.02);
+            box-shadow: 
+                0 8px 20px rgba(102, 126, 234, 0.4),
+                0 4px 8px rgba(0, 0, 0, 0.25);
+        }
+
+        .controls-info {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            text-align: center;
+            font-size: 14px;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 10px 20px;
+            border-radius: 10px;
+        }
+
+        .mobile-controls {
+            position: absolute;
+            bottom: 30px;
+            width: 100%;
+            display: none;
+            justify-content: space-between;
+            align-items: flex-end;
+            padding: 0 30px;
+            pointer-events: all;
+            z-index: 15;
+        }
+
+        .control-pad {
+            width: 180px;
+            height: 180px;
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 50%;
+            position: relative;
+            border: 4px solid rgba(255, 255, 255, 0.6);
+            backdrop-filter: blur(10px);
+            touch-action: none;
+        }
+
+        .control-stick {
+            width: 80px;
+            height: 80px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border-radius: 50%;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+            transition: box-shadow 0.2s ease;
+        }
+
+        .control-stick.active {
+            box-shadow: 0 6px 25px rgba(102, 126, 234, 0.6);
+        }
+
+        .action-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .action-btn {
+            width: 90px;
+            height: 90px;
+            background: rgba(0, 0, 0, 0.4);
+            border: 4px solid rgba(255, 255, 255, 0.6);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            color: white;
+            font-weight: bold;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(10px);
+            touch-action: none;
+            transition: all 0.2s ease;
+        }
+
+        .action-btn:active, .action-btn.active {
+            transform: scale(0.95);
+            box-shadow: 0 2px 15px rgba(0, 0, 0, 0.5);
+        }
+
+        .shoot-btn {
+            background: linear-gradient(135deg, #51cf66, #37b24d);
+            border-color: rgba(81, 207, 102, 0.8);
+        }
+
+        .reload-btn {
+            background: linear-gradient(135deg, #ff6b6b, #f03e3e);
+            border-color: rgba(255, 107, 107, 0.8);
+        }
+
+        .pause-btn {
+            background: linear-gradient(135deg, #ffd43b, #fab005);
+            border-color: rgba(255, 212, 59, 0.8);
+            width: 70px;
+            height: 70px;
+            font-size: 24px;
+        }
+
+        .auto-fire-toggle {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: linear-gradient(135deg, rgba(0, 0, 0, 0.9), rgba(0, 0, 0, 0.7));
+            padding: 12px 18px;
+            border-radius: 25px;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            font-size: 14px;
+            z-index: 20;
+            display: none;
+            backdrop-filter: blur(15px);
+            box-shadow: 
+                0 8px 25px rgba(0, 0, 0, 0.3),
+                inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            transition: all 0.3s ease;
+        }
+
+        .auto-fire-toggle:hover {
+            transform: translateY(-2px);
+            border-color: rgba(255, 255, 255, 0.3);
+            box-shadow: 
+                0 12px 30px rgba(0, 0, 0, 0.4),
+                inset 0 1px 0 rgba(255, 255, 255, 0.15);
+        }
+
+        .toggle-switch {
+            display: inline-block;
+            width: 40px;
+            height: 20px;
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 10px;
+            margin-left: 10px;
+            position: relative;
+            cursor: pointer;
+            transition: background 0.3s ease;
+        }
+
+        .toggle-switch.active {
+            background: #51cf66;
+        }
+
+        .toggle-switch::after {
+            content: '';
+            position: absolute;
+            width: 16px;
+            height: 16px;
+            background: white;
+            border-radius: 50%;
+            top: 2px;
+            left: 2px;
+            transition: transform 0.3s ease;
+        }
+
+        .toggle-switch.active::after {
+            transform: translateX(20px);
+        }
+
+        @media (max-width: 768px) {
+            .mobile-controls {
+                display: flex;
+            }
+            
+            .controls-info {
+                display: none;
+            }
+            
+            .auto-fire-toggle {
+                display: block;
+            }
+            
+            .game-title {
+                font-size: 32px;
+                margin-bottom: 15px;
+            }
+            
+            .game-subtitle {
+                font-size: 16px;
+                margin-bottom: 30px;
+            }
+
+            .game-btn {
+                padding: 12px 30px;
+                font-size: 18px;
+            }
+
+            .game-stats {
+                font-size: 14px;
+                padding: 10px 14px;
+                top: 15px;
+                left: 15px;
+            }
+
+            .wave-indicator {
+                font-size: 36px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .mobile-controls {
+                bottom: 20px;
+                padding: 0 20px;
+            }
+
+            .control-pad {
+                width: 140px;
+                height: 140px;
+            }
+
+            .control-stick {
+                width: 60px;
+                height: 60px;
+            }
+
+            .action-btn {
+                width: 70px;
+                height: 70px;
+                font-size: 22px;
+            }
+
+            .pause-btn {
+                width: 55px;
+                height: 55px;
+                font-size: 20px;
+            }
+        }
+
+        .bullet {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background: radial-gradient(circle, #fff 0%, #ffd700 30%, #ff8800 100%);
+            border-radius: 50%;
+            box-shadow: 
+                0 0 15px #ffd700,
+                0 0 25px #ff8800,
+                0 0 35px rgba(255, 215, 0, 0.5);
+            animation: bullet-glow 0.3s infinite alternate;
+        }
+
+        @keyframes bullet-glow {
+            from { filter: brightness(1); }
+            to { filter: brightness(1.5); }
+        }
+
+        .bullet-trail {
+            position: absolute;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, #ffd700, #fff, #ffd700, transparent);
+            border-radius: 1px;
+            opacity: 0.7;
+            animation: trail-fade 0.3s ease-out forwards;
+        }
+
+        @keyframes trail-fade {
+            to { opacity: 0; }
+        }
+
+        .explosion {
+            position: absolute;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: radial-gradient(circle, 
+                #fff 0%, 
+                #ffd700 20%, 
+                #ff8800 40%, 
+                #ff6b6b 60%, 
+                rgba(255, 107, 107, 0.3) 80%, 
+                transparent 100%);
+            animation: explode 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55) forwards;
+            box-shadow: 
+                0 0 30px #ff8800,
+                0 0 60px #ff6b6b,
+                0 0 90px rgba(255, 107, 107, 0.5);
+        }
+
+        .explosion-particle {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background: #ffd700;
+            border-radius: 50%;
+            animation: particle-fly 0.8s ease-out forwards;
+        }
+
+        @keyframes particle-fly {
+            0% {
+                transform: translate(0, 0) scale(1);
+                opacity: 1;
+            }
+            100% {
+                transform: translate(var(--dx), var(--dy)) scale(0);
+                opacity: 0;
+            }
+        }
+
+        @keyframes explode {
+            0% {
+                transform: scale(0);
+                opacity: 1;
+            }
+            50% {
+                transform: scale(1.5);
+                opacity: 0.8;
+            }
+            100% {
+                transform: scale(2.5);
+                opacity: 0;
+            }
+        }
+
+        .damage-text {
+            position: absolute;
+            color: #ff6b6b;
+            font-weight: bold;
+            font-size: 20px;
+            text-shadow: 
+                2px 2px 4px rgba(0, 0, 0, 0.8),
+                0 0 10px #ff6b6b,
+                0 0 20px rgba(255, 107, 107, 0.5);
+            animation: float-up 1.5s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+            pointer-events: none;
+            font-family: 'Arial Black', sans-serif;
+        }
+
+        @keyframes float-up {
+            0% {
+                transform: translateY(0) scale(0.8);
+                opacity: 0;
+            }
+            20% {
+                transform: translateY(-10px) scale(1.2);
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(-50px) scale(0.9);
+                opacity: 0;
+            }
+        }
+
+        .blood-splash {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: radial-gradient(circle, 
+                rgba(220, 53, 69, 0.8) 0%, 
+                rgba(220, 53, 69, 0.4) 50%, 
+                transparent 100%);
+            animation: blood-splash 0.4s ease-out forwards;
+        }
+
+        @keyframes blood-splash {
+            0% {
+                transform: scale(0);
+                opacity: 1;
+            }
+            100% {
+                transform: scale(3);
+                opacity: 0;
+            }
+        }
+
+        .impact-spark {
+            position: absolute;
+            width: 3px;
+            height: 3px;
+            background: #fff;
+            border-radius: 50%;
+            animation: spark-fly 0.5s ease-out forwards;
+        }
+
+        @keyframes spark-fly {
+            0% {
+                transform: translate(0, 0);
+                opacity: 1;
+            }
+            100% {
+                transform: translate(var(--spark-x), var(--spark-y));
+                opacity: 0;
+            }
+        }
+
+        .character-glow {
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+            animation: pulse-glow 2s infinite ease-in-out;
+        }
+
+        .player-glow {
+            width: 50px;
+            height: 50px;
+            background: radial-gradient(circle, 
+                rgba(76, 175, 80, 0.3) 0%, 
+                rgba(76, 175, 80, 0.1) 50%, 
+                transparent 100%);
+            box-shadow: 0 0 20px rgba(76, 175, 80, 0.4);
+        }
+
+        .enemy-glow {
+            width: 45px;
+            height: 45px;
+            background: radial-gradient(circle, 
+                rgba(255, 107, 107, 0.3) 0%, 
+                rgba(255, 107, 107, 0.1) 50%, 
+                transparent 100%);
+            box-shadow: 0 0 20px rgba(255, 107, 107, 0.4);
+        }
+
+        @keyframes pulse-glow {
+            0%, 100% { 
+                transform: translate(-50%, -50%) scale(1); 
+                opacity: 0.7;
+            }
+            50% { 
+                transform: translate(-50%, -50%) scale(1.1); 
+                opacity: 1;
+            }
+        }
+
+        .wave-indicator {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 48px;
+            color: white;
+            font-weight: bold;
+            text-shadow: 
+                0 0 20px rgba(255, 255, 255, 0.8),
+                0 0 40px rgba(102, 126, 234, 0.6),
+                0 4px 8px rgba(0, 0, 0, 0.8);
+            animation: wave-announce 2.5s cubic-bezier(0.68, -0.55, 0.265, 1.55) forwards;
+            pointer-events: none;
+            z-index: 25;
+            background: linear-gradient(135deg, #fff, #667eea);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        /* 障碍物样式 */
+        .obstacle {
+            position: absolute;
+            border-radius: 10px;
+            box-shadow: 
+                0 8px 20px rgba(0, 0, 0, 0.3),
+                inset 0 2px 4px rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(5px);
+        }
+
+        .obstacle-rock {
+            background: linear-gradient(135deg, #6c757d, #495057);
+            border: 2px solid #343a40;
+        }
+
+        .obstacle-crystal {
+            background: linear-gradient(135deg, 
+                rgba(138, 43, 226, 0.8), 
+                rgba(75, 0, 130, 0.6));
+            border: 2px solid rgba(138, 43, 226, 0.9);
+            animation: crystal-glow 3s infinite ease-in-out;
+        }
+
+        .obstacle-tree {
+            background: linear-gradient(135deg, #228b22, #006400);
+            border: 2px solid #004d00;
+            border-radius: 50% 40% 60% 30%;
+        }
+
+        @keyframes crystal-glow {
+            0%, 100% { 
+                box-shadow: 
+                    0 8px 20px rgba(0, 0, 0, 0.3),
+                    0 0 30px rgba(138, 43, 226, 0.6),
+                    inset 0 2px 4px rgba(255, 255, 255, 0.2);
+            }
+            50% { 
+                box-shadow: 
+                    0 8px 20px rgba(0, 0, 0, 0.3),
+                    0 0 50px rgba(138, 43, 226, 0.8),
+                    inset 0 2px 4px rgba(255, 255, 255, 0.3);
+            }
+        }
+
+        .debris-particle {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background: linear-gradient(135deg, #6c757d, #adb5bd);
+            border-radius: 2px;
+            animation: debris-fall 1s ease-out forwards;
+        }
+
+        @keyframes debris-fall {
+            0% {
+                transform: translate(0, 0) rotate(0deg);
+                opacity: 1;
+            }
+            100% {
+                transform: translate(var(--dx), var(--dy)) rotate(360deg);
+                opacity: 0;
+            }
+        }
+
+        @keyframes wave-announce {
+            0% {
+                transform: translate(-50%, -50%) scale(0) rotate(-180deg);
+                opacity: 0;
+                filter: blur(10px);
+            }
+            30% {
+                transform: translate(-50%, -50%) scale(1.3) rotate(5deg);
+                opacity: 1;
+                filter: blur(0px);
+            }
+            50% {
+                transform: translate(-50%, -50%) scale(1.1) rotate(-2deg);
+                opacity: 1;
+            }
+            70% {
+                transform: translate(-50%, -50%) scale(1.05) rotate(1deg);
+                opacity: 0.8;
+            }
+            100% {
+                transform: translate(-50%, -50%) scale(0.9) rotate(0deg);
+                opacity: 0;
+                filter: blur(2px);
+            }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas"></canvas>
+    
+    <div id="gameUI">
+        <div class="game-stats">
+            <div class="health">生命值: <span id="healthValue">100</span></div>
+            <div class="score">得分: <span id="scoreValue">0</span></div>
+            <div class="ammo">弹药: <span id="ammoValue">30/30</span></div>
+            <div class="wave">波次: <span id="waveValue">1</span></div>
+        </div>
+    </div>
+
+    <div id="startScreen">
+        <h1 class="game-title">🔫 枪战游戏</h1>
+        <p class="game-subtitle">消灭所有敌人，生存下去！</p>
+        <button class="game-btn" onclick="startGame()">开始游戏</button>
+        <div class="controls-info">
+            <strong>PC控制：</strong> WASD移动 | 鼠标瞄准和射击 | R换弹<br>
+            <strong>手机控制：</strong> 左侧摇杆移动 | 右侧按钮射击和换弹
+        </div>
+    </div>
+
+    <div id="gameOverScreen" style="display: none;">
+        <h1 class="game-title">游戏结束</h1>
+        <p class="game-subtitle">最终得分: <span id="finalScore">0</span></p>
+        <p class="game-subtitle">生存波次: <span id="finalWave">0</span></p>
+        <button class="game-btn" onclick="restartGame()">重新开始</button>
+    </div>
+
+    <div class="mobile-controls">
+        <div class="control-pad" id="movePad">
+            <div class="control-stick" id="moveStick"></div>
+        </div>
+        <div class="action-buttons">
+            <div class="action-btn shoot-btn" id="shootBtn">🔥</div>
+            <div class="action-btn reload-btn" id="reloadBtn">🔄</div>
+            <div class="action-btn pause-btn" id="pauseBtn">⏸️</div>
+        </div>
+    </div>
+
+    <div class="auto-fire-toggle" id="autoFireToggle">
+        自动射击: <span class="toggle-switch" id="autoFireSwitch"></span>
+    </div>
+
+    <script>
+        // 游戏画布设置
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // 响应式画布大小
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        // 游戏状态
+        let gameRunning = false;
+        let gamePaused = false;
+        let score = 0;
+        let wave = 1;
+        let enemiesKilled = 0;
+        let enemiesPerWave = 3;
+        let waveSpawning = false;
+        let autoFire = false;
+        let lastShootTime = 0;
+        const shootCooldown = 150; // 射击间隔（毫秒）
+
+        // 玩家对象
+        const player = {
+            x: canvas.width / 2,
+            y: canvas.height / 2,
+            width: 40,
+            height: 40,
+            speed: 5,
+            health: 100,
+            maxHealth: 100,
+            angle: 0,
+            color: '#4CAF50',
+            ammo: 30,
+            maxAmmo: 30,
+            reloading: false,
+            reloadTime: 2000,
+            invulnerable: false,
+            invulnerableTime: 1000
+        };
+
+        // 输入状态
+        const keys = {};
+        const mouse = { x: 0, y: 0, clicked: false };
+        const touchControls = {
+            moveX: 0,
+            moveY: 0,
+            shooting: false
+        };
+
+        // 游戏对象数组
+        let enemies = [];
+        let bullets = [];
+        let particles = [];
+        let effects = [];
+        let bulletTrails = [];
+        let obstacles = [];
+
+        // 障碍物类
+        class Obstacle {
+            constructor(x, y, width, height, type) {
+                this.x = x;
+                this.y = y;
+                this.width = width;
+                this.height = height;
+                this.type = type;
+                this.health = type === 'crystal' ? 30 : 100;
+                this.maxHealth = this.health;
+                this.destructible = type === 'crystal';
+            }
+
+            takeDamage(damage) {
+                if (!this.destructible) return false;
+                
+                this.health -= damage;
+                createDebris(this.x + this.width/2, this.y + this.height/2);
+                
+                if (this.health <= 0) {
+                    createExplosion(this.x + this.width/2, this.y + this.height/2);
+                    return true;
+                }
+                return false;
+            }
+
+            draw() {
+                ctx.save();
+                
+                // 绘制障碍物光晕
+                if (this.type === 'crystal') {
+                    const glowGradient = ctx.createRadialGradient(
+                        this.x + this.width/2, this.y + this.height/2, 0,
+                        this.x + this.width/2, this.y + this.height/2, Math.max(this.width, this.height)
+                    );
+                    glowGradient.addColorStop(0, 'rgba(138, 43, 226, 0.3)');
+                    glowGradient.addColorStop(1, 'transparent');
+                    ctx.fillStyle = glowGradient;
+                    ctx.fillRect(this.x - 10, this.y - 10, this.width + 20, this.height + 20);
+                }
+
+                // 障碍物主体
+                const gradient = ctx.createLinearGradient(this.x, this.y, this.x + this.width, this.y + this.height);
+                
+                switch(this.type) {
+                    case 'rock':
+                        gradient.addColorStop(0, '#6c757d');
+                        gradient.addColorStop(1, '#495057');
+                        break;
+                    case 'crystal':
+                        const hue = 270 + Math.sin(Date.now() * 0.001) * 30;
+                        gradient.addColorStop(0, `hsla(${hue}, 100%, 60%, 0.8)`);
+                        gradient.addColorStop(1, `hsla(${hue}, 100%, 30%, 0.6)`);
+                        break;
+                    case 'tree':
+                        gradient.addColorStop(0, '#228b22');
+                        gradient.addColorStop(1, '#006400');
+                        break;
+                }
+                
+                ctx.fillStyle = gradient;
+                
+                if (this.type === 'tree') {
+                    // 绘制圆形树冠
+                    ctx.beginPath();
+                    ctx.arc(this.x + this.width/2, this.y + this.height/2, this.width/2, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    // 绘制圆角矩形
+                    ctx.beginPath();
+                    ctx.roundRect(this.x, this.y, this.width, this.height, 8);
+                    ctx.fill();
+                }
+                
+                // 边框
+                ctx.strokeStyle = this.type === 'crystal' ? 'rgba(138, 43, 226, 0.9)' : 
+                               this.type === 'rock' ? '#343a40' : '#004d00';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                
+                // 可破坏障碍物的生命值条
+                if (this.destructible && this.health < this.maxHealth) {
+                    const barWidth = this.width;
+                    const barHeight = 4;
+                    const barY = this.y - 10;
+                    
+                    ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+                    ctx.fillRect(this.x, barY, barWidth, barHeight);
+                    
+                    ctx.fillStyle = `hsl(${270 + (this.health / this.maxHealth) * 60}, 100%, 50%)`;
+                    ctx.fillRect(this.x, barY, barWidth * (this.health / this.maxHealth), barHeight);
+                }
+                
+                ctx.restore();
+            }
+        }
+
+        // 智能敌人类
+        class Enemy {
+            constructor(x, y, intelligence = 1) {
+                this.x = x;
+                this.y = y;
+                this.width = 35;
+                this.height = 35;
+                this.speed = 1 + wave * 0.2;
+                this.health = 50 + wave * 10;
+                this.maxHealth = this.health;
+                this.color = '#ff6b6b';
+                this.shootCooldown = 0;
+                this.shootRate = 2000 - wave * 100;
+                this.angle = 0;
+                
+                // AI智能属性
+                this.intelligence = Math.min(intelligence + Math.floor(wave / 3), 5);
+                this.personality = ['aggressive', 'cautious', 'strategic'][Math.floor(Math.random() * 3)];
+                this.targetPosition = null;
+                this.dodgeCooldown = 0;
+                this.repositionTimer = 0;
+                this.squadMembers = [];
+                this.lastPlayerPosition = { x: player.x, y: player.y };
+            }
+
+            update() {
+                const dx = player.x - this.x;
+                const dy = player.y - this.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                // 智能AI行为
+                this.think(dx, dy, distance);
+                
+                // 移动逻辑
+                this.moveIntelligently(dx, dy, distance);
+                
+                this.angle = Math.atan2(dy, dx);
+
+                // 高级射击逻辑
+                this.shootCooldown -= 16;
+                if (this.shootCooldown <= 0 && this.canShoot(distance)) {
+                    this.smartShoot();
+                    this.shootCooldown = this.shootRate;
+                }
+                
+                // 更新冷却时间
+                this.dodgeCooldown = Math.max(0, this.dodgeCooldown - 16);
+                this.repositionTimer = Math.max(0, this.repositionTimer - 16);
+            }
+
+            think(dx, dy, distance) {
+                // 记录玩家移动趋势
+                if (distance < 400) {
+                    this.lastPlayerPosition = { 
+                        x: this.lastPlayerPosition.x * 0.9 + player.x * 0.1, 
+                        y: this.lastPlayerPosition.y * 0.9 + player.y * 0.1 
+                    };
+                }
+
+                // 根据性格执行不同策略
+                switch(this.personality) {
+                    case 'aggressive':
+                        // 激进型：直接冲锋
+                        if (distance > 200) this.targetPosition = null;
+                        break;
+                        
+                    case 'cautious':
+                        // 谨慎型：保持安全距离
+                        if (distance < 150) {
+                            this.targetPosition = {
+                                x: this.x - dx * 0.5,
+                                y: this.y - dy * 0.5
+                            };
+                        }
+                        break;
+                        
+                    case 'strategic':
+                        // 策略型：侧翼包抄
+                        if (distance < 250 && this.repositionTimer <= 0) {
+                            const flankAngle = Math.atan2(dy, dx) + (Math.random() > 0.5 ? Math.PI/2 : -Math.PI/2);
+                            const flankDistance = 100 + Math.random() * 50;
+                            this.targetPosition = {
+                                x: player.x + Math.cos(flankAngle) * flankDistance,
+                                y: player.y + Math.sin(flankAngle) * flankDistance
+                            };
+                            this.repositionTimer = 3000 + Math.random() * 2000;
+                        }
+                        break;
+                }
+            }
+
+            moveIntelligently(dx, dy, distance) {
+                let moveX = 0;
+                let moveY = 0;
+
+                // 智能寻路
+                if (this.targetPosition) {
+                    const targetDx = this.targetPosition.x - this.x;
+                    const targetDy = this.targetPosition.y - this.y;
+                    const targetDistance = Math.sqrt(targetDx * targetDx + targetDy * targetDy);
+                    
+                    if (targetDistance > 10) {
+                        moveX = (targetDx / targetDistance) * this.speed;
+                        moveY = (targetDy / targetDistance) * this.speed;
+                    } else {
+                        this.targetPosition = null;
+                    }
+                } else if (distance > 5) {
+                    // 基础追踪
+                    moveX = (dx / distance) * this.speed;
+                    moveY = (dy / distance) * this.speed;
+                }
+
+                // 障碍物躲避
+                const avoidance = this.calculateAvoidance();
+                moveX += avoidance.x;
+                moveY += avoidance.y;
+
+                // 智能躲避子弹（高智能）
+                if (this.intelligence >= 3 && this.dodgeCooldown <= 0) {
+                    const dodge = this.calculateDodge();
+                    if (dodge.dodge) {
+                        moveX += dodge.x * this.speed * 2;
+                        moveY += dodge.y * this.speed * 2;
+                        this.dodgeCooldown = 500;
+                    }
+                }
+
+                // 应用移动
+                const newX = this.x + moveX;
+                const newY = this.y + moveY;
+
+                // 边界和障碍物碰撞检测
+                if (!this.checkCollision(newX, newY)) {
+                    this.x = newX;
+                    this.y = newY;
+                }
+            }
+
+            calculateAvoidance() {
+                let avoidX = 0;
+                let avoidY = 0;
+
+                obstacles.forEach(obstacle => {
+                    const dx = this.x - (obstacle.x + obstacle.width / 2);
+                    const dy = this.y - (obstacle.y + obstacle.height / 2);
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+                    
+                    const avoidDistance = 60;
+                    if (distance < avoidDistance && distance > 0) {
+                        const force = (1 - distance / avoidDistance) * 2;
+                        avoidX += (dx / distance) * force;
+                        avoidY += (dy / distance) * force;
+                    }
+                });
+
+                return { x: avoidX, y: avoidY };
+            }
+
+            calculateDodge() {
+                let closestBullet = null;
+                let minDistance = Infinity;
+
+                bullets.forEach(bullet => {
+                    if (bullet.isPlayerBullet) {
+                        const dx = bullet.x - this.x;
+                        const dy = bullet.y - this.y;
+                        const distance = Math.sqrt(dx * dx + dy * dy);
+                        
+                        if (distance < minDistance) {
+                            minDistance = distance;
+                            closestBullet = { x: bullet.x, y: bullet.y, dx: bullet.vx, dy: bullet.vy };
+                        }
+                    }
+                });
+
+                if (minDistance < 80 && closestBullet) {
+                    // 计算躲避方向
+                    const bulletAngle = Math.atan2(closestBullet.dy, closestBullet.dx);
+                    const dodgeAngle = bulletAngle + Math.PI / 2;
+                    const dodgeDirection = Math.random() > 0.5 ? 1 : -1;
+                    
+                    return {
+                        dodge: true,
+                        x: Math.cos(dodgeAngle) * dodgeDirection,
+                        y: Math.sin(dodgeAngle) * dodgeDirection
+                    };
+                }
+
+                return { dodge: false, x: 0, y: 0 };
+            }
+
+            checkCollision(x, y) {
+                // 边界检测
+                if (x < this.width/2 || x > canvas.width - this.width/2 || 
+                    y < this.height/2 || y > canvas.height - this.height/2) {
+                    return true;
+                }
+
+                // 障碍物碰撞检测
+                for (let obstacle of obstacles) {
+                    if (x < obstacle.x + obstacle.width && x + this.width > obstacle.x &&
+                        y < obstacle.y + obstacle.height && y + this.height > obstacle.y) {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+
+            canShoot(distance) {
+                // 基础射程检查
+                if (distance > 300) return false;
+
+                // 检查是否有障碍物遮挡
+                const steps = 20;
+                for (let i = 0; i < steps; i++) {
+                    const checkX = this.x + (player.x - this.x) * (i / steps);
+                    const checkY = this.y + (player.y - this.y) * (i / steps);
+                    
+                    for (let obstacle of obstacles) {
+                        if (checkX >= obstacle.x && checkX <= obstacle.x + obstacle.width &&
+                            checkY >= obstacle.y && checkY <= obstacle.y + obstacle.height) {
+                            return false; // 射线被遮挡
+                        }
+                    }
+                }
+
+                return true;
+            }
+
+            smartShoot() {
+                const dx = player.x - this.x;
+                const dy = player.y - this.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                let angle = Math.atan2(dy, dx);
+                
+                // 高智能预判射击
+                if (this.intelligence >= 4) {
+                    const timeToHit = distance / 8; // 子弹飞行时间
+                    const predictedX = player.x + (player.x - this.lastPlayerPosition.x) * timeToHit * 0.1;
+                    const predictedY = player.y + (player.y - this.lastPlayerPosition.y) * timeToHit * 0.1;
+                    angle = Math.atan2(predictedY - this.y, predictedX - this.x);
+                }
+                
+                // 中等智能：添加一些随机偏移
+                else if (this.intelligence >= 2) {
+                    angle += (Math.random() - 0.5) * 0.2;
+                }
+                
+                const bulletX = this.x + Math.cos(angle) * 20;
+                const bulletY = this.y + Math.sin(angle) * 20;
+                
+                bullets.push({
+                    x: bulletX,
+                    y: bulletY,
+                    vx: Math.cos(angle) * 8,
+                    vy: Math.sin(angle) * 8,
+                    radius: 4,
+                    damage: 10,
+                    isPlayerBullet: false,
+                    color: '#ff8800'
+                });
+            }
+
+            shoot() {
+                const bulletX = this.x + Math.cos(this.angle) * 20;
+                const bulletY = this.y + Math.sin(this.angle) * 20;
+                
+                bullets.push({
+                    x: bulletX,
+                    y: bulletY,
+                    vx: Math.cos(this.angle) * 8,
+                    vy: Math.sin(this.angle) * 8,
+                    radius: 4,
+                    damage: 10,
+                    isPlayerBullet: false,
+                    color: '#ff8800'
+                });
+            }
+
+            draw() {
+                // 绘制敌人
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.angle);
+                
+                // 敌人主体 - 圆角矩形
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.roundRect(-this.width/2, -this.height/2, this.width, this.height, 5);
+                ctx.fill();
+                
+                // 敌人边框
+                ctx.strokeStyle = '#c62828';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                
+                // 敌人装饰
+                ctx.fillStyle = '#ef5350';
+                ctx.beginPath();
+                ctx.roundRect(-this.width/2 + 5, -this.height/2 + 5, this.width - 10, 8, 3);
+                ctx.fill();
+                
+                // 敌人武器 - 渐变
+                const weaponGradient = ctx.createLinearGradient(this.width/2 - 5, 0, this.width/2 + 15, 0);
+                weaponGradient.addColorStop(0, '#333');
+                weaponGradient.addColorStop(1, '#555');
+                ctx.fillStyle = weaponGradient;
+                ctx.fillRect(this.width/2 - 5, -3, 20, 6);
+                
+                // 武器装饰
+                ctx.fillStyle = '#444';
+                ctx.fillRect(this.width/2 + 15, -2, 5, 4);
+                
+                ctx.restore();
+                
+                // 绘制生命值条
+                const barWidth = 45;
+                const barHeight = 6;
+                const barY = this.y - this.height/2 - 15;
+                
+                // 生命值条背景
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+                ctx.beginPath();
+                ctx.roundRect(this.x - barWidth/2, barY, barWidth, barHeight, 3);
+                ctx.fill();
+                
+                // 生命值条边框
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+                
+                // 生命值条主体
+                const healthPercent = this.health / this.maxHealth;
+                const healthColor = healthPercent > 0.5 ? '#4caf50' : 
+                                  healthPercent > 0.25 ? '#ff9800' : '#f44336';
+                
+                ctx.fillStyle = healthColor;
+                ctx.beginPath();
+                ctx.roundRect(this.x - barWidth/2, barY, barWidth * healthPercent, barHeight, 3);
+                ctx.fill();
+                
+                // 生命值条光效
+                if (healthPercent > 0) {
+                    ctx.save();
+                    ctx.globalAlpha = 0.3 + Math.sin(Date.now() * 0.005) * 0.2;
+                    ctx.fillStyle = '#fff';
+                    ctx.beginPath();
+                    ctx.roundRect(this.x - barWidth/2, barY, barWidth * healthPercent, 2, 1);
+                    ctx.fill();
+                    ctx.restore();
+                }
+            }
+
+            takeDamage(damage) {
+                this.health -= damage;
+                createDamageText(this.x, this.y - 20, damage);
+                createImpactSparks(this.x, this.y);
+                createBloodSplash(this.x, this.y);
+                
+                if (this.health <= 0) {
+                    createExplosion(this.x, this.y);
+                    score += 100;
+                    enemiesKilled++;
+                    return true;
+                }
+                return false;
+            }
+        }
+
+        // 创建伤害文字
+        function createDamageText(x, y, damage) {
+            const damageElement = document.createElement('div');
+            damageElement.className = 'damage-text';
+            damageElement.textContent = `-${damage}`;
+            damageElement.style.left = x + 'px';
+            damageElement.style.top = y + 'px';
+            document.body.appendChild(damageElement);
+            
+            setTimeout(() => {
+                damageElement.remove();
+            }, 1000);
+        }
+
+        // 创建增强爆炸效果
+        function createExplosion(x, y) {
+            // 主爆炸
+            const explosion = document.createElement('div');
+            explosion.className = 'explosion';
+            explosion.style.left = (x - 30) + 'px';
+            explosion.style.top = (y - 30) + 'px';
+            document.body.appendChild(explosion);
+            
+            // 粒子效果
+            for (let i = 0; i < 12; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'explosion-particle';
+                particle.style.left = x + 'px';
+                particle.style.top = y + 'px';
+                
+                const angle = (Math.PI * 2 * i) / 12;
+                const distance = 50 + Math.random() * 50;
+                particle.style.setProperty('--dx', Math.cos(angle) * distance + 'px');
+                particle.style.setProperty('--dy', Math.sin(angle) * distance + 'px');
+                
+                const hue = Math.random() * 60 + 20; // 橙色到黄色范围
+                particle.style.background = `hsl(${hue}, 100%, 50%)`;
+                
+                document.body.appendChild(particle);
+                
+                setTimeout(() => {
+                    particle.remove();
+                }, 800);
+            }
+            
+            // 震动效果
+            if ('vibrate' in navigator) {
+                navigator.vibrate(100);
+            }
+            
+            setTimeout(() => {
+                explosion.remove();
+            }, 600);
+        }
+
+        // 创建击中火花效果
+        function createImpactSparks(x, y) {
+            for (let i = 0; i < 5; i++) {
+                const spark = document.createElement('div');
+                spark.className = 'impact-spark';
+                spark.style.left = x + 'px';
+                spark.style.top = y + 'px';
+                
+                const angle = Math.random() * Math.PI * 2;
+                const distance = 20 + Math.random() * 30;
+                spark.style.setProperty('--spark-x', Math.cos(angle) * distance + 'px');
+                spark.style.setProperty('--spark-y', Math.sin(angle) * distance + 'px');
+                
+                document.body.appendChild(spark);
+                
+                setTimeout(() => {
+                    spark.remove();
+                }, 500);
+            }
+        }
+
+        // 创建血液飞溅效果
+        function createBloodSplash(x, y) {
+            const blood = document.createElement('div');
+            blood.className = 'blood-splash';
+            blood.style.left = (x - 10) + 'px';
+            blood.style.top = (y - 10) + 'px';
+            document.body.appendChild(blood);
+            
+            setTimeout(() => {
+                blood.remove();
+            }, 400);
+        }
+
+        // 创建障碍物碎片效果
+        function createDebris(x, y) {
+            for (let i = 0; i < 8; i++) {
+                const debris = document.createElement('div');
+                debris.className = 'debris-particle';
+                debris.style.left = x + 'px';
+                debris.style.top = y + 'px';
+                
+                const angle = (Math.PI * 2 * i) / 8;
+                const distance = 30 + Math.random() * 20;
+                debris.style.setProperty('--dx', Math.cos(angle) * distance + 'px');
+                debris.style.setProperty('--dy', Math.sin(angle) * distance + 'px');
+                
+                document.body.appendChild(debris);
+                
+                setTimeout(() => {
+                    debris.remove();
+                }, 1000);
+            }
+        }
+
+        // 生成障碍物
+        function generateObstacles() {
+            obstacles = [];
+            const obstacleCount = 5 + Math.floor(wave / 2);
+            
+            for (let i = 0; i < obstacleCount; i++) {
+                let x, y, width, height, type;
+                let attempts = 0;
+                
+                do {
+                    type = ['rock', 'crystal', 'tree'][Math.floor(Math.random() * 3)];
+                    
+                    switch(type) {
+                        case 'rock':
+                            width = 40 + Math.random() * 40;
+                            height = 40 + Math.random() * 40;
+                            break;
+                        case 'crystal':
+                            width = 30 + Math.random() * 20;
+                            height = 40 + Math.random() * 30;
+                            break;
+                        case 'tree':
+                            width = 50 + Math.random() * 30;
+                            height = 50 + Math.random() * 30;
+                            break;
+                    }
+                    
+                    x = Math.random() * (canvas.width - width);
+                    y = Math.random() * (canvas.height - height);
+                    
+                    attempts++;
+                } while (isPositionOccupied(x, y, width, height) && attempts < 50);
+                
+                if (attempts < 50) {
+                    obstacles.push(new Obstacle(x, y, width, height, type));
+                }
+            }
+        }
+
+        // 检查位置是否被占用
+        function isPositionOccupied(x, y, width, height) {
+            // 检查是否与玩家重叠
+            if (Math.abs(x + width/2 - canvas.width/2) < 100 && 
+                Math.abs(y + height/2 - canvas.height/2) < 100) {
+                return true;
+            }
+            
+            // 检查是否与其他障碍物重叠
+            for (let obstacle of obstacles) {
+                if (x < obstacle.x + obstacle.width && x + width > obstacle.x &&
+                    y < obstacle.y + obstacle.height && y + height > obstacle.y) {
+                    return true;
+                }
+            }
+            
+            return false;
+        }
+
+        // 生成敌人波次
+        function spawnWave() {
+            enemies = [];
+            const enemyCount = enemiesPerWave + Math.floor(wave / 2);
+            
+            // 生成障碍物（每3波更新一次）
+            if (wave % 3 === 1 || obstacles.length === 0) {
+                generateObstacles();
+            }
+            
+            for (let i = 0; i < enemyCount; i++) {
+                const angle = (Math.PI * 2 * i) / enemyCount;
+                const distance = 300 + Math.random() * 100;
+                const x = player.x + Math.cos(angle) * distance;
+                const y = player.y + Math.sin(angle) * distance;
+                
+                // 随机智能等级
+                const intelligence = 1 + Math.floor(Math.random() * Math.min(wave / 2, 4));
+                
+                enemies.push(new Enemy(
+                    Math.max(50, Math.min(canvas.width - 50, x)),
+                    Math.max(50, Math.min(canvas.height - 50, y)),
+                    intelligence
+                ));
+            }
+
+            // 显示波次提示
+            showWaveIndicator(wave);
+        }
+
+        // 显示波次提示
+        function showWaveIndicator(waveNum) {
+            const indicator = document.createElement('div');
+            indicator.className = 'wave-indicator';
+            indicator.textContent = `第 ${waveNum} 波`;
+            document.body.appendChild(indicator);
+            
+            setTimeout(() => {
+                indicator.remove();
+            }, 2000);
+        }
+
+        // 玩家射击
+        function playerShoot() {
+            if (player.ammo > 0 && !player.reloading) {
+                const angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+                
+                bullets.push({
+                    x: player.x + Math.cos(angle) * 25,
+                    y: player.y + Math.sin(angle) * 25,
+                    vx: Math.cos(angle) * 12,
+                    vy: Math.sin(angle) * 12,
+                    radius: 4,
+                    damage: 25,
+                    isPlayerBullet: true,
+                    color: '#ffd700'
+                });
+                
+                player.ammo--;
+            }
+        }
+
+        // 玩家换弹
+        function playerReload() {
+            if (!player.reloading && player.ammo < player.maxAmmo) {
+                player.reloading = true;
+                setTimeout(() => {
+                    player.ammo = player.maxAmmo;
+                    player.reloading = false;
+                }, player.reloadTime);
+            }
+        }
+
+        // 更新游戏逻辑
+        function update() {
+            if (!gameRunning || gamePaused) return;
+
+            // 玩家移动
+            let moveX = 0;
+            let moveY = 0;
+
+            // 键盘控制
+            if (keys['w'] || keys['W']) moveY -= player.speed;
+            if (keys['s'] || keys['S']) moveY += player.speed;
+            if (keys['a'] || keys['A']) moveX -= player.speed;
+            if (keys['d'] || keys['D']) moveX += player.speed;
+
+            // 触摸控制
+            moveX += touchControls.moveX * player.speed;
+            moveY += touchControls.moveY * player.speed;
+
+            // 更新玩家位置
+            player.x = Math.max(player.width/2, Math.min(canvas.width - player.width/2, player.x + moveX));
+            player.y = Math.max(player.height/2, Math.min(canvas.height - player.height/2, player.y + moveY));
+
+            // 更新玩家角度
+            player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+
+            // 更新子弹
+            bullets = bullets.filter(bullet => {
+                bullet.x += bullet.vx;
+                bullet.y += bullet.vy;
+
+                // 边界检测
+                if (bullet.x < 0 || bullet.x > canvas.width || 
+                    bullet.y < 0 || bullet.y > canvas.height) {
+                    return false;
+                }
+
+                // 障碍物碰撞检测
+                for (let obstacle of obstacles) {
+                    if (bullet.x >= obstacle.x && bullet.x <= obstacle.x + obstacle.width &&
+                        bullet.y >= obstacle.y && bullet.y <= obstacle.y + obstacle.height) {
+                        if (obstacle.takeDamage(bullet.damage)) {
+                            obstacles = obstacles.filter(o => o !== obstacle);
+                        }
+                        return false;
+                    }
+                }
+
+                // 碰撞检测
+                if (bullet.isPlayerBullet) {
+                    for (let enemy of enemies) {
+                        if (Math.abs(bullet.x - enemy.x) < enemy.width/2 &&
+                            Math.abs(bullet.y - enemy.y) < enemy.height/2) {
+                            if (enemy.takeDamage(bullet.damage)) {
+                                enemies = enemies.filter(e => e !== enemy);
+                            }
+                            return false;
+                        }
+                    }
+                } else {
+                    if (Math.abs(bullet.x - player.x) < player.width/2 &&
+                        Math.abs(bullet.y - player.y) < player.height/2) {
+                        if (!player.invulnerable) {
+                            player.health -= bullet.damage;
+                            player.invulnerable = true;
+                            setTimeout(() => {
+                                player.invulnerable = false;
+                            }, player.invulnerableTime);
+                            
+                            if (player.health <= 0) {
+                                gameOver();
+                            }
+                        }
+                        return false;
+                    }
+                }
+
+                return true;
+            });
+
+            // 更新敌人
+            enemies.forEach(enemy => enemy.update());
+
+            // 检查是否完成当前波次
+            if (enemies.length === 0 && !waveSpawning) {
+                waveSpawning = true;
+                wave++;
+                setTimeout(() => {
+                    spawnWave();
+                    waveSpawning = false;
+                }, 2000);
+            }
+
+            // 更新UI
+            updateUI();
+
+            // 自动射击逻辑
+            const now = Date.now();
+            const shouldShoot = (mouse.clicked || touchControls.shooting || autoFire) && 
+                               now - lastShootTime > shootCooldown;
+            
+            if (shouldShoot) {
+                playerShoot();
+                lastShootTime = now;
+            }
+        }
+
+        // 绘制游戏画面
+        function draw() {
+            // 清空画布
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 绘制精美背景
+            drawBackground();
+
+            // 绘制障碍物阴影
+            obstacles.forEach(obstacle => {
+                ctx.save();
+                ctx.globalAlpha = 0.2;
+                ctx.fillStyle = '#000';
+                ctx.beginPath();
+                ctx.ellipse(
+                    obstacle.x + obstacle.width/2, 
+                    obstacle.y + obstacle.height + 5,
+                    obstacle.width/2, 
+                    obstacle.height/4, 
+                    0, 0, Math.PI * 2
+                );
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // 绘制障碍物
+            obstacles.forEach(obstacle => obstacle.draw());
+
+            // 绘制玩家光晕
+            drawCharacterGlow(player.x, player.y, 'player');
+
+            // 绘制敌人光晕（智能等级越高光晕越强）
+            enemies.forEach(enemy => {
+                const glowIntensity = Math.min(enemy.intelligence / 5, 1);
+                drawCharacterGlow(enemy.x, enemy.y, 'enemy', glowIntensity);
+            });
+
+            // 绘制玩家阴影
+            drawShadow(player);
+
+            // 绘制玩家
+            drawPlayer();
+
+            // 绘制敌人阴影
+            enemies.forEach(enemy => drawShadow(enemy));
+
+            // 绘制敌人
+            enemies.forEach(enemy => enemy.draw());
+
+            // 绘制子弹轨迹
+            drawBulletTrails();
+
+            // 绘制子弹
+            drawBullets();
+        }
+
+        // 绘制精美背景
+        function drawBackground() {
+            // 渐变背景
+            const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+            gradient.addColorStop(0, 'rgba(135, 206, 235, 0.8)');
+            gradient.addColorStop(1, 'rgba(70, 130, 180, 0.8)');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // 动态网格
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+            ctx.lineWidth = 1;
+            
+            const gridSize = 60;
+            const time = Date.now() * 0.001;
+            
+            for (let i = 0; i <= canvas.width; i += gridSize) {
+                ctx.beginPath();
+                ctx.moveTo(i + Math.sin(time + i * 0.01) * 2, 0);
+                ctx.lineTo(i + Math.sin(time + i * 0.01) * 2, canvas.height);
+                ctx.stroke();
+            }
+            
+            for (let i = 0; i <= canvas.height; i += gridSize) {
+                ctx.beginPath();
+                ctx.moveTo(0, i + Math.cos(time + i * 0.01) * 2);
+                ctx.lineTo(canvas.width, i + Math.cos(time + i * 0.01) * 2);
+                ctx.stroke();
+            }
+
+            // 装饰性圆圈
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+            for (let i = 0; i < 5; i++) {
+                ctx.beginPath();
+                const radius = 100 + i * 80;
+                const centerX = canvas.width / 2 + Math.sin(time + i) * 20;
+                const centerY = canvas.height / 2 + Math.cos(time + i) * 20;
+                ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+        }
+
+        // 绘制角色光晕
+        function drawCharacterGlow(x, y, type, intensity = 1) {
+            ctx.save();
+            ctx.globalAlpha = (0.3 + Math.sin(Date.now() * 0.003) * 0.1) * intensity;
+            
+            const baseRadius = type === 'player' ? 35 : 30;
+            const radius = baseRadius * (0.8 + intensity * 0.4);
+            
+            const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
+            
+            if (type === 'player') {
+                gradient.addColorStop(0, `rgba(76, 175, 80, ${0.8 * intensity})`);
+                gradient.addColorStop(0.5, `rgba(76, 175, 80, ${0.3 * intensity})`);
+                gradient.addColorStop(1, 'transparent');
+            } else {
+                // 高智能敌人光晕更红更亮
+                const hue = 0 + (1 - intensity) * 60; // 从红色到黄色
+                const saturation = 70 + intensity * 30;
+                const lightness = 50 + intensity * 10;
+                gradient.addColorStop(0, `hsla(${hue}, ${saturation}%, ${lightness}%, ${0.8 * intensity})`);
+                gradient.addColorStop(0.5, `hsla(${hue}, ${saturation}%, ${lightness}%, ${0.3 * intensity})`);
+                gradient.addColorStop(1, 'transparent');
+            }
+            
+            ctx.fillStyle = gradient;
+            ctx.beginPath();
+            ctx.arc(x, y, radius, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.restore();
+        }
+
+        // 绘制阴影
+        function drawShadow(character) {
+            ctx.save();
+            ctx.globalAlpha = 0.3;
+            ctx.fillStyle = '#000';
+            
+            const shadowY = character.y + character.height / 2 + 10;
+            const shadowScale = 1 - (character.y / canvas.height) * 0.3;
+            
+            ctx.beginPath();
+            ctx.ellipse(character.x, shadowY, character.width / 2 * shadowScale, character.height / 4 * shadowScale, 0, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.restore();
+        }
+
+        // 绘制玩家
+        function drawPlayer() {
+            ctx.save();
+            ctx.translate(player.x, player.y);
+            ctx.rotate(player.angle);
+            
+            // 玩家无敌效果
+            if (player.invulnerable) {
+                ctx.globalAlpha = Math.sin(Date.now() * 0.01) * 0.5 + 0.5;
+            }
+            
+            // 玩家主体 - 圆角矩形
+            ctx.fillStyle = player.color;
+            ctx.beginPath();
+            ctx.roundRect(-player.width/2, -player.height/2, player.width, player.height, 5);
+            ctx.fill();
+            
+            // 玩家边框
+            ctx.strokeStyle = '#2e7d32';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            
+            // 玩家装饰
+            ctx.fillStyle = '#81c784';
+            ctx.beginPath();
+            ctx.roundRect(-player.width/2 + 5, -player.height/2 + 5, player.width - 10, 10, 3);
+            ctx.fill();
+            
+            // 玩家武器 - 渐变
+            const weaponGradient = ctx.createLinearGradient(player.width/2 - 5, 0, player.width/2 + 25, 0);
+            weaponGradient.addColorStop(0, '#333');
+            weaponGradient.addColorStop(1, '#666');
+            ctx.fillStyle = weaponGradient;
+            ctx.fillRect(player.width/2 - 5, -4, 30, 8);
+            
+            // 武器装饰
+            ctx.fillStyle = '#444';
+            ctx.fillRect(player.width/2 + 20, -2, 8, 4);
+            
+            ctx.restore();
+        }
+
+        // 绘制子弹轨迹
+        function drawBulletTrails() {
+            bulletTrails = bulletTrails.filter(trail => {
+                trail.life -= 0.05;
+                if (trail.life <= 0) return false;
+                
+                ctx.save();
+                ctx.globalAlpha = trail.life * 0.5;
+                ctx.strokeStyle = trail.color;
+                ctx.lineWidth = trail.width * trail.life;
+                ctx.beginPath();
+                ctx.moveTo(trail.x, trail.y);
+                ctx.lineTo(trail.x - trail.vx * 3, trail.y - trail.vy * 3);
+                ctx.stroke();
+                ctx.restore();
+                
+                trail.x -= trail.vx;
+                trail.y -= trail.vy;
+                return true;
+            });
+        }
+
+        // 绘制子弹
+        function drawBullets() {
+            bullets.forEach(bullet => {
+                // 添加轨迹
+                if (Math.random() > 0.3) {
+                    bulletTrails.push({
+                        x: bullet.x,
+                        y: bullet.y,
+                        vx: bullet.vx,
+                        vy: bullet.vy,
+                        color: bullet.color,
+                        width: bullet.radius * 2,
+                        life: 1
+                    });
+                }
+                
+                // 绘制子弹主体
+                ctx.save();
+                
+                // 外层光晕
+                const glowGradient = ctx.createRadialGradient(bullet.x, bullet.y, 0, bullet.x, bullet.y, bullet.radius * 4);
+                glowGradient.addColorStop(0, bullet.isPlayerBullet ? 'rgba(255, 215, 0, 0.8)' : 'rgba(255, 136, 0, 0.8)');
+                glowGradient.addColorStop(0.5, bullet.isPlayerBullet ? 'rgba(255, 215, 0, 0.3)' : 'rgba(255, 136, 0, 0.3)');
+                glowGradient.addColorStop(1, 'transparent');
+                ctx.fillStyle = glowGradient;
+                ctx.beginPath();
+                ctx.arc(bullet.x, bullet.y, bullet.radius * 4, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // 子弹核心
+                const bulletGradient = ctx.createRadialGradient(bullet.x, bullet.y, 0, bullet.x, bullet.y, bullet.radius);
+                bulletGradient.addColorStop(0, '#fff');
+                bulletGradient.addColorStop(0.3, bullet.color);
+                bulletGradient.addColorStop(1, bullet.isPlayerBullet ? '#ff8800' : '#ff4444');
+                
+                ctx.fillStyle = bulletGradient;
+                ctx.beginPath();
+                ctx.arc(bullet.x, bullet.y, bullet.radius, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // 子弹边框
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+                
+                ctx.restore();
+            });
+        }
+
+        // 游戏主循环（性能优化版本）
+        function gameLoop(currentTime) {
+            if (currentTime - lastFrameTime >= frameInterval) {
+                update();
+                draw();
+                lastFrameTime = currentTime;
+            }
+            requestAnimationFrame(gameLoop);
+        }
+
+        // 更新UI显示
+        function updateUI() {
+            document.getElementById('healthValue').textContent = Math.max(0, player.health);
+            document.getElementById('scoreValue').textContent = score;
+            document.getElementById('ammoValue').textContent = player.reloading ? '换弹中...' : `${player.ammo}/${player.maxAmmo}`;
+            document.getElementById('waveValue').textContent = wave;
+        }
+
+        // 开始游戏
+        function startGame() {
+            document.getElementById('startScreen').style.display = 'none';
+            gameRunning = true;
+            gamePaused = false;
+            
+            // 重置游戏状态
+            player.health = player.maxHealth;
+            player.ammo = player.maxAmmo;
+            player.x = canvas.width / 2;
+            player.y = canvas.height / 2;
+            score = 0;
+            wave = 1;
+            enemiesKilled = 0;
+            waveSpawning = false;
+            autoFire = false;
+            lastShootTime = 0;
+            enemies = [];
+            bullets = [];
+            effects = [];
+            bulletTrails = [];
+            obstacles = [];
+            
+            // 重置UI状态
+            autoFireSwitch.classList.remove('active');
+            pauseBtn.textContent = '⏸️';
+            
+            spawnWave();
+            gameLoop();
+        }
+
+        // 游戏结束
+        function gameOver() {
+            gameRunning = false;
+            document.getElementById('finalScore').textContent = score;
+            document.getElementById('finalWave').textContent = wave;
+            document.getElementById('gameOverScreen').style.display = 'flex';
+        }
+
+        // 重新开始游戏
+        function restartGame() {
+            document.getElementById('gameOverScreen').style.display = 'none';
+            startGame();
+        }
+
+        // 键盘事件
+        window.addEventListener('keydown', (e) => {
+            keys[e.key] = true;
+            
+            if (e.key === 'r' || e.key === 'R') {
+                playerReload();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            keys[e.key] = false;
+        });
+
+        // 鼠标事件
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            mouse.x = e.clientX - rect.left;
+            mouse.y = e.clientY - rect.top;
+        });
+
+        canvas.addEventListener('mousedown', () => {
+            mouse.clicked = true;
+        });
+
+        canvas.addEventListener('mouseup', () => {
+            mouse.clicked = false;
+        });
+
+        // 触摸控制
+        const movePad = document.getElementById('movePad');
+        const moveStick = document.getElementById('moveStick');
+        const shootBtn = document.getElementById('shootBtn');
+        const reloadBtn = document.getElementById('reloadBtn');
+        const pauseBtn = document.getElementById('pauseBtn');
+        const autoFireToggle = document.getElementById('autoFireToggle');
+        const autoFireSwitch = document.getElementById('autoFireSwitch');
+
+        let moveTouchId = null;
+
+        movePad.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            const touch = e.touches[0];
+            moveTouchId = touch.identifier;
+            handleMoveTouch(touch);
+        });
+
+        movePad.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            const touch = Array.from(e.touches).find(t => t.identifier === moveTouchId);
+            if (touch) {
+                handleMoveTouch(touch);
+            }
+        });
+
+        movePad.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            moveTouchId = null;
+            touchControls.moveX = 0;
+            touchControls.moveY = 0;
+            moveStick.style.transform = 'translate(-50%, -50%)';
+            moveStick.classList.remove('active');
+        });
+
+        function handleMoveTouch(touch) {
+            const rect = movePad.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+            
+            const dx = touch.clientX - centerX;
+            const dy = touch.clientY - centerY;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+            const maxDistance = rect.width / 2 - 20;
+            
+            moveStick.classList.add('active');
+            
+            if (distance > maxDistance) {
+                const angle = Math.atan2(dy, dx);
+                touchControls.moveX = Math.cos(angle);
+                touchControls.moveY = Math.sin(angle);
+                moveStick.style.transform = `translate(calc(-50% + ${Math.cos(angle) * maxDistance}px), calc(-50% + ${Math.sin(angle) * maxDistance}px))`;
+            } else {
+                touchControls.moveX = dx / maxDistance;
+                touchControls.moveY = dy / maxDistance;
+                moveStick.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+            }
+        }
+
+        // 射击按钮增强反馈
+        shootBtn.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            touchControls.shooting = true;
+            shootBtn.classList.add('active');
+            vibrateIfSupported(10);
+        });
+
+        shootBtn.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            touchControls.shooting = false;
+            shootBtn.classList.remove('active');
+        });
+
+        reloadBtn.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            reloadBtn.classList.add('active');
+            playerReload();
+            vibrateIfSupported(15);
+        });
+
+        reloadBtn.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            reloadBtn.classList.remove('active');
+        });
+
+        // 暂停按钮
+        pauseBtn.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            pauseBtn.classList.add('active');
+            togglePause();
+            vibrateIfSupported(20);
+        });
+
+        pauseBtn.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            pauseBtn.classList.remove('active');
+        });
+
+        // 自动射击开关
+        autoFireSwitch.addEventListener('click', (e) => {
+            e.preventDefault();
+            autoFire = !autoFire;
+            autoFireSwitch.classList.toggle('active');
+            vibrateIfSupported(10);
+        });
+
+        // 振动反馈功能
+        function vibrateIfSupported(duration) {
+            if ('vibrate' in navigator) {
+                navigator.vibrate(duration);
+            }
+        }
+
+        // 暂停功能
+        function togglePause() {
+            if (!gameRunning) return;
+            
+            gamePaused = !gamePaused;
+            
+            if (gamePaused) {
+                // 显示暂停提示
+                const pauseIndicator = document.createElement('div');
+                pauseIndicator.className = 'wave-indicator';
+                pauseIndicator.textContent = '游戏暂停';
+                pauseIndicator.id = 'pauseIndicator';
+                document.body.appendChild(pauseIndicator);
+                
+                pauseBtn.textContent = '▶️';
+            } else {
+                // 移除暂停提示
+                const pauseIndicator = document.getElementById('pauseIndicator');
+                if (pauseIndicator) {
+                    pauseIndicator.remove();
+                }
+                
+                pauseBtn.textContent = '⏸️';
+            }
+        }
+
+        // 防止移动端滚动和缩放
+        document.addEventListener('touchmove', (e) => {
+            const allowedTargets = [movePad, shootBtn, reloadBtn, pauseBtn, autoFireSwitch];
+            const isAllowedTarget = allowedTargets.includes(e.target) || 
+                                  allowedTargets.some(el => el.contains(e.target));
+            
+            if (!isAllowedTarget) {
+                e.preventDefault();
+            }
+        }, { passive: false });
+
+        document.addEventListener('gesturestart', (e) => {
+            e.preventDefault();
+        });
+
+        // 性能优化：减少重绘
+        let lastFrameTime = 0;
+        const targetFPS = 60;
+        const frameInterval = 1000 / targetFPS;
+
+        // 键盘暂停支持
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
+                togglePause();
+            }
+        });
+
+        // 初始化
+        updateUI();
+    </script>
+</body>
+</html>
